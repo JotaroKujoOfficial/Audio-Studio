@@ -2,7 +2,11 @@ name: Build APK
 
 on:
   push:
+    branches: ['**']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -25,7 +29,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Принять лицензии Android SDK (SDK уже установлен на сервере)
+      - name: Принять лицензии Android SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
@@ -37,7 +41,21 @@ jobs:
           cd "$PROJECT_DIR"
           gradle assembleDebug --no-daemon --stacktrace
 
+      - name: Проверить, что APK создан
+        run: |
+          ls -la "$PROJECT_DIR/app/build/outputs/apk/debug/"
+          test -f "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+      - name: Опубликовать APK в Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Studio Voice, сборка ${{ github.run_number }}
+          body: Скачайте app-debug.apk ниже и установите на телефон.
+          files: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: StudioVoice-apk
-          path: "**/build/outputs/apk/debug/*.apk"
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
